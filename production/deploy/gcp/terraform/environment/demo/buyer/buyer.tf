@@ -117,11 +117,20 @@ module "buyer" {
     CONSENTED_DEBUG_TOKEN     = var.consented_debug_token
     DEBUG_SAMPLE_RATE_MICRO   = "0"
 
-    # Coordinator/KMS flags — If TEST_MODE=true then these are not actually used,
-    # but they must be present for the config client.
-    PUBLIC_KEY_ENDPOINT                           = "https://publickeyservice.pa.gcp.privacysandboxservices.com/.well-known/protected-auction/v1/public-keys"
-    PRIMARY_COORDINATOR_PRIVATE_KEY_ENDPOINT      = "https://privatekeyservice-a.pa-3.gcp.privacysandboxservices.com/v1alpha/encryptionKeys"
-    SECONDARY_COORDINATOR_PRIVATE_KEY_ENDPOINT    = "https://privatekeyservice-b.pa-4.gcp.privacysandboxservices.com/v1alpha/encryptionKeys"
+    # ── iSPIRT/DEPA KMS (end-to-end, TEST_MODE=false) ───────────────────────
+    # The buyer fetches HPKE keys from the iSPIRT CCF KMS instead of Google's
+    # Privacy Sandbox coordinator:
+    #   PUBLIC_KEY_ENDPOINT            -> GET  /app/listpubkeys  (HPKE public keyset)
+    #   *_PRIVATE_KEY_ENDPOINT         -> POST /app/key?fmt=tink (envelope, CS-JWT Bearer)
+    #   KMS_UNWRAP_URL (tee-env)       -> POST /app/unwrapKey?fmt=tink (RSA-wrapped keyset)
+    # Both coordinator endpoints point at the single iSPIRT KMS (single-party
+    # hybrid key — not split-key). KMS_UNWRAP_URL is delivered to the container
+    # as an env var via tee-env metadata (autoscaling module), since the KMS
+    # client reads it with getenv(); it is NOT a server runtime flag.
+    PUBLIC_KEY_ENDPOINT                           = "https://p3dx-kms.iudx.org.in/app/listpubkeys"
+    PRIMARY_COORDINATOR_PRIVATE_KEY_ENDPOINT      = "https://p3dx-kms.iudx.org.in/app/key?fmt=tink"
+    SECONDARY_COORDINATOR_PRIVATE_KEY_ENDPOINT    = "https://p3dx-kms.iudx.org.in/app/key?fmt=tink"
+    KMS_UNWRAP_URL                                = "https://p3dx-kms.iudx.org.in/app/unwrapKey?fmt=tink"
     PRIMARY_COORDINATOR_ACCOUNT_IDENTITY          = "a-opverifiedusr@ps-pa-coord-prd-g3p-wif.iam.gserviceaccount.com"
     SECONDARY_COORDINATOR_ACCOUNT_IDENTITY        = "b-opverifiedusr@ps-prod-pa-type2-fe82.iam.gserviceaccount.com"
     PRIMARY_COORDINATOR_REGION                    = "us-central1"

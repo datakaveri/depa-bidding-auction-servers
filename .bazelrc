@@ -137,3 +137,33 @@ test:all-tests --test_summary=detailed
 try-import %workspace%/production/packaging/.bazelrc
 try-import %workspace%/builders/.coverage.bazelrc
 coverage --test_tag_filters=-flaky
+
+# iSPIRT/DEPA: clang-18 flags upb's offsetof(struct{...}) as a GNU extension and
+# -Werror=pedantic promotes it to an error (upb is pulled by the inference-sidecar
+# gRPC / //:generate_artifacts, compiled in the exec config). Mirror the repo's
+# cpp_no_warn external rule (leading .* matters — per_file_copt full-matches the
+# prefixed path; appended last so it overrides the dep's -Werror): demote
+# warnings-as-errors for third-party (external) code only; our code keeps -Werror.
+build --per_file_copt=.*external/.*@-Wno-error
+
+# ── iSPIRT/DEPA: use the local modified data-plane-shared-libraries ──────────
+# Replaces the upstream `google_privacysandbox_servers_common` http_archive with
+# the local tree that carries the iSPIRT KMS client (Confidential Space OIDC +
+# /app/key, /app/unwrapKey). Builds run inside the cbuild container, so this
+# path is the IN-CONTAINER mount point — the host tree must be bind-mounted there
+# via EXTRA_DOCKER_RUN_ARGS, e.g.:
+#   export EXTRA_DOCKER_RUN_ARGS="--volume=/home/mayank-giri/DEPA-FRESH/ad-selection-api.data-plane-shared-libraries-modified:/src/ispirt-data-plane"
+# Now sourced via the WORKSPACE http_archive (datakaveri/depa-data-plane-shared-libraries),
+# so the local override is disabled. Re-enable (and bind-mount the tree to the path
+# below) only for fast local iteration on the data-plane without re-pushing.
+# build --override_repository=google_privacysandbox_servers_common=/src/ispirt-data-plane
+
+# ── iSPIRT/DEPA: local rules_docker puller repos ────────────────────────────
+# The upstream rules_docker puller binaries (http_file from
+# storage.googleapis.com/rules_docker/<rel>/puller-*) now return HTTP 403 — the
+# GCS bucket was retired. container_pull references all four @go_puller_*//file
+# targets, so the build fails at analysis. We rebuilt the puller from source
+# (bazel build @io_bazel_rules_docker//container/go/cmd/puller:puller) and
+# vendored it under puller_repos/, wired in via local_repository() in WORKSPACE
+# (before container_repositories(), which skips any puller already declared).
+# Durable across /tmp wipes. See WORKSPACE + puller_repos/.

@@ -46,6 +46,9 @@ build --per_file_copt='^external/org_tensorflow*'@-Wno-error=thread-safety
 build --per_file_copt='^external/local_tsl*'@-Wno-error=thread-safety
 # Ignore private header warning from gRPC repo.
 build --per_file_copt='^external/com_github_grpc_grpc*'@-Wno-private-header
+# iSPIRT/DEPA: clang-18 flags upb's offsetof(struct{...}) as a GNU extension which
+# upb's -Werror=pedantic turns into an error. Demote warnings-as-errors for upb.
+build --per_file_copt='^external/upb*'@-Wno-error
 
 build --copt=-isystem --copt bazel-out/k8-opt/bin
 build --copt=-isystem --copt bazel-out/k8-dbg/bin

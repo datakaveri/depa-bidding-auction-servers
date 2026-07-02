@@ -145,7 +145,12 @@ container_image(
         "/server/bin/init_server_basic",
     ],
     entrypoint = ["sh"],
-    labels = {"tee.launch_policy.log_redirect": "always"},
+    labels = {
+        "tee.launch_policy.log_redirect": "always",
+        # iSPIRT/DEPA: allow injecting the iSPIRT KMS unwrap URL via Confidential
+        # Space tee-env-* metadata (read by the KMS client's getenv).
+        "tee.launch_policy.allow_env_override": "KMS_UNWRAP_URL",
+    },
     layers = [
         ":server_binary_layer",
         ":envoy_distroless_layer",

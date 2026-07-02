@@ -43,7 +43,9 @@ resource "google_compute_instance_template" "frontends" {
     auto_delete = true
     boot        = true
     device_name = "persistent-disk-0"
-    disk_type   = "pd-standard"
+    # iSPIRT/DEPA: C3 (TDX) does not support pd-standard; pd-balanced is required
+    # (and is valid on N2D too). Matches the backend disk for use_intel_amx.
+    disk_type   = "pd-balanced"
     interface   = "NVME"
     mode        = "READ_WRITE"
     type        = "PERSISTENT"
@@ -57,18 +59,19 @@ resource "google_compute_instance_template" "frontends" {
     service     = var.frontend_service_name
   }
   scheduling {
-    automatic_restart   = true
+    automatic_restart   = false # SEV-SNP: GCP API rejects true (matches live iudx-tst template)
     on_host_maintenance = "TERMINATE"
     provisioning_model  = "STANDARD"
   }
   shielded_instance_config {
-    enable_integrity_monitoring = true
+    enable_integrity_monitoring = false # SEV-SNP incompatible with integrity monitoring (matches live template)
     enable_secure_boot          = true
     enable_vtpm                 = true
   }
   confidential_instance_config {
-    # SEV-SNP (N2D + AMD Milan). Requires min_cpu_platform — see GCP Confidential VM docs.
-    confidential_instance_type  = "SEV_SNP"
+    # iSPIRT/DEPA: Intel TDX (C3). GCA issues the Confidential Space OIDC token for
+    # TDX (unlike SEV-SNP, unsupported since ~2026-06-22), so the KMS design is unchanged.
+    confidential_instance_type  = "TDX"
     enable_confidential_compute = true
   }
 
@@ -94,13 +97,14 @@ resource "google_compute_instance_template" "frontends" {
   }
 
   machine_type = var.region_config[each.value.region].frontend.machine_type
-  min_cpu_platform = "AMD Milan"
+  # iSPIRT/DEPA: TDX runs on Intel C3 — no AMD min_cpu_platform.
+  min_cpu_platform = null
 
   service_account {
     email  = var.service_account_email
     scopes = ["https://www.googleapis.com/auth/cloud-platform"]
   }
-  metadata = {
+  metadata = merge({
     tee-image-reference              = var.frontend_tee_image
     tee-container-log-redirect       = var.enable_tee_container_log_redirect
     tee-impersonate-service-accounts = var.tee_impersonate_service_accounts
@@ -108,7 +112,11 @@ resource "google_compute_instance_template" "frontends" {
     environment                      = var.environment
     operator                         = var.operator
     service                          = var.frontend_service_name
-  }
+    # iSPIRT/DEPA: inject the iSPIRT KMS /app/unwrapKey URL as a container env var
+    # (Confidential Space tee-env-*). The KMS client reads it via getenv("KMS_UNWRAP_URL").
+    }, lookup(var.runtime_flags, "KMS_UNWRAP_URL", "") != "" ? {
+    tee-env-KMS_UNWRAP_URL = var.runtime_flags["KMS_UNWRAP_URL"]
+  } : {})
 
   lifecycle {
     create_before_destroy = true
@@ -223,12 +231,12 @@ resource "google_compute_instance_template" "backends" {
     service     = var.backend_service_name
   }
   scheduling {
-    automatic_restart   = true
+    automatic_restart   = false # SEV-SNP: GCP API rejects true (matches live iudx-tst template)
     on_host_maintenance = "TERMINATE"
     provisioning_model  = "STANDARD"
   }
   shielded_instance_config {
-    enable_integrity_monitoring = true
+    enable_integrity_monitoring = false # SEV-SNP incompatible with integrity monitoring (matches live template)
     enable_secure_boot          = true
     enable_vtpm                 = true
   }
@@ -258,7 +266,7 @@ resource "google_compute_instance_template" "backends" {
     # }
   }
 
-  machine_type = var.region_config[each.value.region].backend.machine_type
+  machine_type     = var.region_config[each.value.region].backend.machine_type
   min_cpu_platform = var.region_config[each.value.region].backend.use_intel_amx ? null : "AMD Milan"
 
   service_account {
@@ -274,7 +282,11 @@ resource "google_compute_instance_template" "backends" {
     tee-container-log-redirect       = var.enable_tee_container_log_redirect
     tee-impersonate-service-accounts = var.tee_impersonate_service_accounts
     operator                         = var.operator
-  })
+    # iSPIRT/DEPA: inject the iSPIRT KMS /app/unwrapKey URL as a container env var
+    # (Confidential Space tee-env-*). The KMS client reads it via getenv("KMS_UNWRAP_URL").
+    }, lookup(var.runtime_flags, "KMS_UNWRAP_URL", "") != "" ? {
+    tee-env-KMS_UNWRAP_URL = var.runtime_flags["KMS_UNWRAP_URL"]
+  } : {})
 
   lifecycle {
     create_before_destroy = true

@@ -43,6 +43,9 @@ build --copt=-isystem --copt bazel-out/k8-opt/bin
 build --copt=-isystem --copt bazel-out/k8-dbg/bin
 
 build --per_file_copt='^external/pytorch_v2_1_1*'/@-w
+# iSPIRT/DEPA: clang-18 flags upb's offsetof(struct{...}) as a GNU extension which
+# upb's -Werror=pedantic turns into an error. Demote warnings-as-errors for upb.
+build --per_file_copt='^external/upb*'@-Wno-error
 
 # Address sanitizer, set action_env to segregate cache entries
 build:asan --action_env=PRIVACY_SANDBOX_SERVERS_ASAN=1

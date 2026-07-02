@@ -15,14 +15,16 @@ python_register_toolchains("//builders/bazel")
 
 http_archive(
     name = "google_privacysandbox_servers_common",
-    # 2025-04-10
-    sha256 = "b919aa7dbda1647fbf5a45a9b21553877fa16ca739a27b3484bb080d28d5636c",
-    strip_prefix = "data-plane-shared-libraries-2619bb408bfe6c816ba2c7b28038f893f4809781",
+    # iSPIRT/DEPA Confidential Space KMS client, rebased onto the toolchain-clean
+    # upstream 2619bb40 base (avoids the older-snapshot upb/clang-18 dep drift).
+    # datakaveri/depa-data-plane-shared-libraries @ 42cb866 (branch rebase-2619bb40).
+    sha256 = "37ce99d4ac1b91af9e5acff1c49ef097bcebe32fcbfa529e944f46ba6482ff78",
+    strip_prefix = "depa-data-plane-shared-libraries-42cb86634d2cf9710a8646e82c9e791de133b6de",
     urls = [
-        "https://github.com/privacysandbox/data-plane-shared-libraries/archive/2619bb408bfe6c816ba2c7b28038f893f4809781.zip",
+        "https://github.com/datakaveri/depa-data-plane-shared-libraries/archive/42cb86634d2cf9710a8646e82c9e791de133b6de.zip",
     ],
-    # Redirect googlesource.com archive URLs to local files to avoid HTTP 429 rate limits.
-    # The archives in third_party/ were cloned via git from the same commits.
+    # Redirect googlesource.com archive URLs to local files to avoid HTTP 429 rate
+    # limits. Rebased tree keeps 2619bb40's third_party layout, so this applies cleanly.
     patch_args = ["-p1"],
     patches = ["//third_party:googlesource_local_overrides.patch"],
 )
@@ -53,6 +55,34 @@ data_plane_shared_deps4()
 load(
     "@io_bazel_rules_docker//repositories:repositories.bzl",
     container_repositories = "repositories",
+)
+
+# ── iSPIRT/DEPA: vendored rules_docker puller repos ─────────────────────────
+# The upstream puller binaries (storage.googleapis.com/rules_docker/<rel>/puller-*)
+# now 403 (bucket retired). container_pull references @go_puller_*//file:downloaded
+# for every platform, so analysis fails. We rebuilt the puller from source
+# (bazel build @io_bazel_rules_docker//container/go/cmd/puller:puller) and vendored
+# it under puller_repos/. Declaring these BEFORE container_repositories() makes its
+# repositories() macro skip them (it excludes native.existing_rules()). Only
+# linux_amd64 ever executes on this host; the other three are inert placeholders.
+local_repository(
+    name = "go_puller_linux_amd64",
+    path = "puller_repos/go_puller_linux_amd64",
+)
+
+local_repository(
+    name = "go_puller_darwin",
+    path = "puller_repos/go_puller_darwin",
+)
+
+local_repository(
+    name = "go_puller_linux_arm64",
+    path = "puller_repos/go_puller_linux_arm64",
+)
+
+local_repository(
+    name = "go_puller_linux_s390x",
+    path = "puller_repos/go_puller_linux_s390x",
 )
 
 container_repositories()

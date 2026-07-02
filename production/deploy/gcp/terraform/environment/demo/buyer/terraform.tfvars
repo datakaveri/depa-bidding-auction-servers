@@ -1,28 +1,30 @@
 # -----------------------------------------------------------------------------
-# Buyer demo deployment — replace every YOUR_* / example value below.
+# Buyer demo deployment — iSPIRT/DEPA KMS end-to-end (TEST_MODE=false).
 # Terraform loads this file automatically (terraform.tfvars).
-# State backend bucket/prefix: edit terraform.tf separately (no variables there).
-# Optional: override default_region_config or buyer_runtime_flag_override here.
+# State backend bucket/prefix is in terraform.tf (points at the live buyer state).
 # -----------------------------------------------------------------------------
 
-gcp_project_id =  # "YOUR_GCP_PROJECT_ID", eg. "depa-inferencing-ci"
-environment    =  # "YOUR_ENV" # <= 10 chars, e.g. "ci"
-image_repo     =  # "YOUR_REGISTRY_PATH_PREFIX" # e.g. "ispirt.azurecr.io/depainferencing/gcp"
-buyer_operator =  # "YOUR_OPERATOR_NAME" e.g. "ispirt
-image_tag =       # "YOUR_IMAGE_TAG" # e.g. nonprod-4.10.0
+gcp_project_id = "p3dx-depa-sandbox"
+environment    = "tst"
+image_repo     = "us-central1-docker.pkg.dev/p3dx-depa-sandbox/bidding-auction"
+buyer_operator = "iudx"
+image_tag      = "kms-e2e-nonprod-v2"  # v2 adds tee.launch_policy.allow_env_override=KMS_UNWRAP_URL
 
 # Primary load-balanced arm (weight 0-1000).
 traffic_weight = 1000
 
-frontend_certificate_map_id = "//certificatemanager.googleapis.com/projects/YOUR_GCP_PROJECT_ID/locations/global/certificateMaps/YOUR_CERT_MAP_NAME"
+frontend_certificate_map_id = "//certificatemanager.googleapis.com/projects/p3dx-depa-sandbox/locations/global/certificateMaps/wildcard-buyer-iudx-org-in-cert-map"
 
-buyer_domain_name = # "bfe.YOUR_DOMAIN.example"  # eg. "bfe.gcp-ci.ispirt.in"
-frontend_dns_zone = # "YOUR_CLOUD_DNS_ZONE_NAME"  # eg. "bfe-gcp-ci-ispirt-in"
+buyer_domain_name = "bfe.buyer.iudx.org.in"
+frontend_dns_zone = "bfe-buyer-iudx-org-in"
 
-service_account_email =   # "YOUR_BA_SA@YOUR_GCP_PROJECT_ID.iam.gserviceaccount.com"
+service_account_email = "ba-services@p3dx-depa-sandbox.iam.gserviceaccount.com"
 
-tee_impersonate_service_accounts = "a-opallowedusr@ps-pa-coord-prd-g3p-svcacc.iam.gserviceaccount.com,b-opallowedusr@ps-prod-pa-type2-fe82.iam.gserviceaccount.com"
+# KMS mode: no Google-coordinator impersonation (the iSPIRT KMS authenticates
+# the workload via the Confidential Space OIDC JWT, not WIP/impersonation).
+tee_impersonate_service_accounts = ""
 
-test_mode         = "true"  # set to true if using hardcoded key instead of a KMS
-buyer_code_bucket = "depa-inferencing-ci-buyer-code"  # name of bucket hosting buyer code js
+# End-to-end KMS: fetch real HPKE keys from the iSPIRT CCF KMS (not test keys).
+test_mode         = "false"
+buyer_code_bucket = "p3dx-depa-sandbox-buyer-code"
 buyer_code_blob   = "generateBid.js"

@@ -190,6 +190,9 @@ container_image(
         "tee.launch_policy.allow_capabilities": "true",
         "tee.launch_policy.allow_cgroups": "true",
         "tee.launch_policy.log_redirect": "always",
+        # iSPIRT/DEPA: allow the deployment to inject the iSPIRT KMS unwrap URL via
+        # Confidential Space tee-env-* metadata (read by the KMS client's getenv).
+        "tee.launch_policy.allow_env_override": "KMS_UNWRAP_URL",
     },
     layers = [
         ":cddl_lib_layer",

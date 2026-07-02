@@ -17,7 +17,7 @@ terraform {
 
   required_providers {
     google-beta = {
-      source  = "hashicorp/google-beta"
+      source = "hashicorp/google-beta"
       # 5.45+ documents SEV_SNP on instance templates; keep google/google-beta on the same minor.
       version = "5.45.2"
     }
@@ -28,7 +28,13 @@ terraform {
   }
 
   backend "gcs" {
-    bucket = "depa-inferencing-ci-tfstate"
+    # iSPIRT/DEPA: point at the live buyer state so this is an in-place switch of
+    # the running iudx-tst stack to KMS end-to-end. RUN `terraform plan` FIRST and
+    # confirm there are NO destroy/replace actions before apply — this clone
+    # (gcp_cicd) may differ structurally from the clone that created the state.
+    # For a non-disruptive parallel test stack instead, change prefix (e.g.
+    # "buyer-kms") AND set a distinct environment in terraform.tfvars (e.g. "tstkms").
+    bucket = "p3dx-depa-sandbox-tfstate"
     prefix = "buyer"
   }
 }
